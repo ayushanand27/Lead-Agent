@@ -11,11 +11,12 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app import db
-from app.config import get_owner_phones, primary_owner_phone
+from app.config import get_owner_phones, is_registered_owner, primary_owner_phone
 from app.integrations.sheets import sync_lead_to_sheet
 from app.models import LeadStatus
 from app.notifications import notify_owners_new_lead
 from app.security.limiter import limiter
+from app.utils.phone import normalize_owner_phone
 
 router = APIRouter(tags=["api"])
 
@@ -39,7 +40,9 @@ def _verify_lead_webhook_secret(request: Request) -> bool:
     if not secret:
         return False
     provided = request.headers.get("X-Lead-Webhook-Secret", "")
-    return bool(provided) and secrets.compare_digest(provided, secret)
+    if not provided:
+        return False
+    return secrets.compare_digest(provided.encode("utf-8"), secret.encode("utf-8"))
 
 
 async def _after_webhook_lead(lead: dict, source: str) -> None:
@@ -61,11 +64,16 @@ async def capture_lead(
     if not _verify_lead_webhook_secret(request):
         return JSONResponse(status_code=403, content={"error": "Forbidden"})
 
-    owner = (body.owner_phone or _default_owner_phone() or "").strip().lstrip("+")
+    owner = normalize_owner_phone(body.owner_phone or _default_owner_phone())
     if not owner:
         return JSONResponse(
             status_code=400,
             content={"error": "Set BUSINESS_OWNER_PHONES or pass owner_phone."},
+        )
+    if not is_registered_owner(owner):
+        return JSONResponse(
+            status_code=400,
+            content={"error": "owner_phone is not in BUSINESS_OWNER_PHONES."},
         )
 
     lead_id = db.insert_lead(

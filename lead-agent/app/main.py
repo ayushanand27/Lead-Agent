@@ -114,7 +114,7 @@ def _verify_meta_signature(raw_body: bytes, signature_header: str | None) -> boo
         raw_body,
         hashlib.sha256,
     ).hexdigest()
-    return hmac.compare_digest(digest, expected)
+    return hmac.compare_digest(digest.encode("ascii"), expected.encode("utf-8"))
 
 
 def _extract_incoming_message(payload: dict[str, Any]) -> tuple[str, str | None, str | None] | None:

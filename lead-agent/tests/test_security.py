@@ -65,3 +65,48 @@ def test_security_headers_on_health(isolated_test_env):
     assert response.status_code == 200
     assert response.headers.get("X-Content-Type-Options") == "nosniff"
     assert response.headers.get("X-Frame-Options") == "DENY"
+
+
+def test_lead_webhook_normalizes_owner_phone(isolated_test_env, monkeypatch):
+    monkeypatch.setenv("LEAD_WEBHOOK_SECRET", "test-lead-secret")
+    client = TestClient(app)
+    response = client.post(
+        "/api/leads",
+        headers={"X-Lead-Webhook-Secret": "test-lead-secret"},
+        json={"name": "Zap Lead", "phone": "919900001122", "owner_phone": "+91 91111-11111"},
+    )
+    assert response.status_code == 201
+    assert response.json()["owner_phone"] == "919111111111"
+
+    from app import db
+
+    lead = db.fetch_lead_by_id("919111111111", response.json()["lead_id"])
+    assert lead is not None and lead["name"] == "Zap Lead"
+
+
+def test_lead_webhook_rejects_unregistered_owner(isolated_test_env, monkeypatch):
+    monkeypatch.setenv("LEAD_WEBHOOK_SECRET", "test-lead-secret")
+    client = TestClient(app)
+    response = client.post(
+        "/api/leads",
+        headers={"X-Lead-Webhook-Secret": "test-lead-secret"},
+        json={"name": "Stray Lead", "phone": "919900001122", "owner_phone": "919222222222"},
+    )
+    assert response.status_code == 400
+
+
+def test_non_ascii_secrets_are_rejected_not_500(isolated_test_env, monkeypatch):
+    monkeypatch.setenv("LEAD_WEBHOOK_SECRET", "test-lead-secret")
+    client = TestClient(app)
+    response = client.post(
+        "/api/leads",
+        headers={"X-Lead-Webhook-Secret": "tést".encode("utf-8")},
+        json={"name": "X", "phone": "919900001122"},
+    )
+    assert response.status_code == 403
+    response = client.post(
+        "/webhook",
+        headers={"X-Hub-Signature-256": "sha256=é".encode("utf-8")},
+        content=b"{}",
+    )
+    assert response.status_code == 403
