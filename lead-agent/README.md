@@ -411,7 +411,7 @@ lead-agent/
 │   ├── main.py            # FastAPI webhook, health, cron routes
 │   ├── api/leads.py       # POST /api/leads webhook
 │   ├── agent.py           # Groq agent loop + confirmation flow
-│   ├── mcp_server.py      # MCP server (10 tools)
+│   ├── mcp_server.py      # MCP server (11 tools)
 │   ├── lead_service.py    # Business logic layer
 │   ├── db.py              # Postgres (Supabase) + SQLite queries
 │   ├── models.py          # Pydantic models + tool schemas

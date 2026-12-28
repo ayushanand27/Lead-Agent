@@ -17,6 +17,10 @@ Indian real estate teams, coaching centers, and SMBs get most leads on WhatsApp.
 
 ---
 
+> The demo runs on free Render and Supabase plans: the first load can take a minute, and the database can be paused after a quiet spell (`/health` then says `database: unavailable`). The screenshots below are from the live app.
+
+---
+
 ## See it working
 
 | Dashboard | Leads + Edit | WhatsApp bot | Live deployment |
@@ -66,10 +70,11 @@ WhatsApp / Webhook  →  Render (FastAPI)  →  Groq agent  →  MCP tools (×11
 ```bash
 git clone https://github.com/ayushanand27/Lead-Agent.git
 cd Lead-Agent/lead-agent
-python -m venv .venv && .venv\Scripts\activate   # Windows
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env
-python scripts/test_read_tools.py
+cp .env.example .env               # no DATABASE_URL needed: it uses a local SQLite file
+pytest tests/ -q                   # 73 tests, no API keys
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -106,7 +111,7 @@ uvicorn app.main:app --reload --port 8000
 | Supabase Postgres | ✅ |
 | Deployed on Render | ✅ |
 | Meta test sandbox (up to 5 recipients) | ✅ |
-| Automated test suite + CI | ✅ 67/67 checks passing locally (63 pytest + 4 script suites incl. live Groq agent loop) |
+| Automated test suite + CI | ✅ 73 pytest tests plus 3 script suites on every push; the Groq agent loop runs only when a key is set |
 | Optional Sarvam AI voice transcription (Indian languages) | ✅ opt-in, falls back to Groq Whisper |
 | Dashboard: delete a lead (not just via WhatsApp) | ✅ |
 | Delete a lead (WhatsApp + confirmation gate) | ✅ |
@@ -122,5 +127,3 @@ Remaining known gap (tracked in [lead-agent/README.md § Security](lead-agent/RE
 **Proprietary — all rights reserved.** See [LICENSE](LICENSE).
 
 Unauthorized copying, redistribution, or commercial use without written permission is prohibited.
-
-> **Portfolio note:** After demo recording, set this repo to **private** (invite-only). Steps: [docs/PRIVATE_REPO.md](docs/PRIVATE_REPO.md). Live demo stays at [lead-agent-to63.onrender.com/admin/login](https://lead-agent-to63.onrender.com/admin/login).
